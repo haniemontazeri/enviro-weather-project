@@ -1,0 +1,22 @@
+# scripts/data_cleaning.py
+import pandas as pd
+
+def clean_temperature_data(filepath):
+    """
+    Read the GlobalTemperatures CSV and perform basic cleaning:
+    - parse dates
+    - rename columns to friendly names
+    - drop rows with missing average temperature
+    - add year and month columns
+    """
+    df = pd.read_csv(filepath, parse_dates=['dt'], low_memory=False)
+    df = df.rename(columns={'dt': 'date', 'LandAverageTemperature': 'avg_temp'})
+    df = df.dropna(subset=['avg_temp'])
+    df['year'] = df['date'].dt.year
+    df['month'] = df['date'].dt.month
+    return df
+
+if __name__ == "__main__":
+    data = clean_temperature_data("data/GlobalTemperatures.csv")
+    print(data.head())
+

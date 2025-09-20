@@ -1,0 +1,24 @@
+-- Create a simple weather table (if you prefer a normalized schema)
+CREATE TABLE IF NOT EXISTS weather (
+  station_id TEXT,
+  date DATE,
+  tmax REAL,
+  tmin REAL,
+  precipitation REAL,
+  station_name TEXT,
+  country TEXT
+);
+
+-- 1) monthly average temperature for a station
+SELECT strftime('%Y-%m', date) AS ym, AVG((tmax+tmin)/2.0) AS avg_temp
+FROM weather
+WHERE station_id = 'GHCND:USW00094728'
+GROUP BY ym
+ORDER BY ym;
+
+-- 2) top 10 stations by mean precipitation
+SELECT station_id, station_name, AVG(precipitation) AS mean_precip
+FROM weather
+GROUP BY station_id
+ORDER BY mean_precip DESC
+LIMIT 10;

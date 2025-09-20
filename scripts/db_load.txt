@@ -1,0 +1,57 @@
+# scripts/db_load.py
+import sqlite3
+import pandas as pd
+from pathlib import Path
+import sys
+
+def load_global_temps(csv_path, db_path="enviro.db", chunksize=100000):
+    """
+    Load GlobalTemperatures.csv into a SQLite database.
+    1) Writes raw CSV chunks into table 'global_temps'
+    2) Creates a simplified 'weather' table and populates it
+       by mapping LandAverageTemperature -> tmax/tmin (for demo)
+    """
+    csv_path = Path(csv_path)
+    if not csv_path.exists():
+        raise FileNotFoundError(f"CSV file not found: {csv_path}")
+
+    conn = sqlite3.connect(db_path)
+
+    # Step 1: load raw CSV into 'global_temps'
+    for chunk in pd.read_csv(csv_path, chunksize=chunksize, parse_dates=['dt'], low_memory=False):
+        chunk.to_sql('global_temps', conn, if_exists='append', index=False)
+
+    # Step 2: create a simplified 'weather' table
+    create_table_sql = """
+    CREATE TABLE IF NOT EXISTS weather (
+      station_id TEXT,
+      date DATE,
+      tmax REAL,
+      tmin REAL,
+      precipitation REAL,
+      station_name TEXT,
+      country TEXT
+    );
+    """
+    conn.executescript(create_table_sql)
+
+    # Step 3: populate 'weather' from 'global_temps' (mapping LandAverageTemperature -> tmax/tmin)
+    # Only do this if the column exists in the loaded table
+    cur = conn.cursor()
+    cur.execute("PRAGMA table_info('global_temps');")
+    cols = [r[1] for r in cur.fetchall()]
+    if 'LandAverageTemperature' in cols:
+        conn.execute("""
+        INSERT INTO weather (date, tmax, tmin)
+        SELECT dt AS date, LandAverageTemperature AS tmax, LandAverageTemperature AS tmin
+        FROM global_temps
+        WHERE LandAverageTemperature IS NOT NULL;
+        """)
+        conn.commit()
+
+    conn.close()
+    print(f"Loaded data into {db_path}. Tables: global_temps, weather")
+
+if __name__ == "__main__":
+    csv_arg = sys.argv[1] if len(sys.argv) > 1 else "data/GlobalTemperatures.csv"
+    load_global_temps(csv_arg)
